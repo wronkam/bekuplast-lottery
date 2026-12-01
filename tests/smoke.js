@@ -7,7 +7,7 @@
  *   - prize list hidden by default + Settings switch, hide/show top bar, every summary card bordered
  *   - the bundled brand font loads (bekuplast themes)
  *   - every draw sound set renders real audio (spin + finish); own start image / own sound pickers work and persist
- *   - 🔁 redraw: removes the previous winner (default) or only skips them for that prize; CSV lists redraws
+ *   - redraw ↻: removes the previous winner (default) or only skips them for that prize; CSV lists redraws
  *   - progress survives a reload, reset works
  *   - every theme in js/config.js loads its stylesheet and sets the CSS variables
  *   - every language has the same keys as English and switches the UI
@@ -123,10 +123,10 @@ function serve() {
       await p.waitForFunction(() => !document.getElementById('main-btn').disabled, null, { timeout: 15000 });
     };
     if (await p.evaluate(() => document.body.classList.contains('intro'))) await p.click('#main-btn');
-    ok(await p.isHidden('#btn-redraw'), '🔁 hidden before the prize is drawn');
+    ok(await p.isHidden('#btn-redraw'), 'redraw button hidden before the prize is drawn');
     await drawOne();
     const first = await p.textContent('#winner-name');
-    ok(await p.isVisible('#btn-redraw'), '🔁 shown once a winner is drawn');
+    ok(await p.isVisible('#btn-redraw'), 'redraw button shown once a winner is drawn');
     const before = await pool();
     await redrawNow();
     const second = await p.textContent('#winner-name');

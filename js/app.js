@@ -94,7 +94,7 @@
     // current = -1 is the start screen (only when a start image is configured)
     state = {
       key: data.key, order, current: startImageUrl() ? -1 : 0, results: {}, showSummary: false,
-      discarded: [], // name indices removed by a 🔁 redraw (out of the whole draw)
+      discarded: [], // name indices removed by a redraw (↻) (out of the whole draw)
       skipped: {},   // prizeId -> name indices skipped for that prize only (redraw with "remove" off)
       redraws: [],   // history: { prizeId, nameIndex, name, discarded }
     };
@@ -125,7 +125,7 @@
     if (cur) ((state.skipped || {})[cur.id] || []).forEach((i) => out.add(i));
     return data.names.map((_, i) => i).filter((i) => !out.has(i));
   }
-  /** 🔁 is offered once the current prize has a real winner and someone else is left to draw. */
+  /** The redraw button (↻) is offered once the current prize has a real winner and someone else is left to draw. */
   function canRedraw() {
     if (busy || !data || !state || inIntro() || spinningPrizeId) return false;
     const res = state.results[currentPrize().id];

@@ -15,7 +15,8 @@ The demo uses mock data: 300 names with Polish and other non-ASCII characters, a
 1. Open the page. It shows a **start screen** (a welcome image with the number of prizes and participants). Press **Start ➜** to show the first prize; by default that is **prize #1**. To go **last to first** (finish with the grand prize), choose it under ⚙ → *Draw order*, or set `drawOrder` in the [configuration](#configuration).
 2. Press **Spin!** (or <kbd>Space</kbd>, <kbd>Enter</kbd>, <kbd>→</kbd>, or a presentation clicker's *next* key). The wheel spins and stops on a random participant, and the name flies under the prize.
 3. Press **Next prize ➜** to show the next prize, then press **Spin!** again to draw it. Each prize gets its own moment before the spin. Previous winners are removed from the wheel.
-4. After the last prize, press **Show results 🏆** to see the summary of all prizes and winners. From there you can **Download CSV**, **Print**, go back, or reset.
+   - **Drawn person not there?** Press **🔁** next to the button (or <kbd>R</kbd>) and confirm to draw that prize again. By default the absent person is removed from the draw for good. Turn off **⚙ → Options → Remove the previous winner when drawing again** to only skip them for this prize, so they can still win a later one.
+4. After the last prize, press **Show results 🏆** to see the summary of all prizes and winners. From there you can **Download CSV**, **Print**, go back, or reset. The CSV has a column listing who was drawn before a redraw, for each prize.
 5. **Reset** (top right, or on the summary) clears all results after you confirm.
 
 The top bar also has a **Style** drop-down to switch the look (see [Themes](#themes)) and an **EN | PL | DE** switch to change the language (English, Polish, German): click a code to pick it. Both choices are remembered in this browser, and switching never affects the draw in progress. If the top bar gets too crowded (a narrow screen or longer German labels), the **Style** drop-down moves into **⚙ → Options** automatically and comes back when there is room.
@@ -46,6 +47,7 @@ The top bar also has a **Style** drop-down to switch the look (see [Themes](#the
 | <kbd>M</kbd> | Toggle sound |
 | <kbd>L</kbd> | Switch language (EN → PL → DE) |
 | <kbd>H</kbd> | Hide / show the top bar |
+| <kbd>R</kbd> | Draw the current prize again (🔁, asks first) |
 | <kbd>Esc</kbd> | Close the summary |
 
 **Progress is saved in the browser** (localStorage). If the page is refreshed by accident, the draw continues where it stopped. The winner is chosen and saved the moment the spin starts, so refreshing during a spin cannot change the result. Use **Reset** to start over.
@@ -126,6 +128,7 @@ Almost everything is in **`js/config.js`**:
 | `logoUrl` | Logo in the top bar and on the summary (a theme can set its own) |
 | `startImage` | Image on the start screen before the first prize (`null` = no start screen). A theme can set its own; the Christmas theme does |
 | `showPrizeList` | Show the prize list with winners by default (`false`; also a switch in Settings) |
+| `redrawRemovesWinner` | On 🔁, remove the previous winner from the draw for good (`true`), or only skip them for that prize (`false`). Also a switch in Settings |
 | `startScreenImageOnly` | On the start screen, show only the start image and hide the name wheel (`true`; also a switch in Settings) |
 | `language` | Default language (`'en'`, `'pl'` or `'de'`); see [Language](#language) |
 | `theme`, `themes` | Default theme and the list of themes (each can set `logoUrl`, `startImage`, `soundSet`); see [Themes](#themes) |

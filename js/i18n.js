@@ -13,6 +13,10 @@
 window.LOTTERY_I18N = {
   en: {
     languageName: 'English',
+    redrawTip: 'Draw this prize again, e.g. the person is absent (R)',
+    redrawQuestion: (name, removed) => `Draw this prize again? ${name} ${removed ? 'will be removed from the draw.' : 'will stay in the draw for the next prizes.'}`,
+    redrawOk: 'Draw again',
+    optRedrawDiscard: 'Remove the previous winner when drawing again (🔁)',
     drawSound: 'Draw sound',
     sound_classic: 'Clicks + fanfare',
     sound_gameshow: 'Game-show wheel + ta-da & applause',
@@ -78,7 +82,7 @@ window.LOTTERY_I18N = {
     print: 'Print',
     backToStage: 'Back to stage',
     resetLottery: 'Reset lottery',
-    csvHeader: ['rank', 'prize', 'winner'],
+    csvHeader: ['rank', 'prize', 'winner', 'drawn before (redrawn)'],
     csvFileName: 'lottery-results.csv',
 
     // confirm dialogs
@@ -135,6 +139,10 @@ window.LOTTERY_I18N = {
 
   pl: {
     languageName: 'Polski',
+    redrawTip: 'Losuj tę nagrodę ponownie, np. gdy osoby nie ma (R)',
+    redrawQuestion: (name, removed) => `Losować tę nagrodę ponownie? Osoba „${name}” ${removed ? 'zostanie usunięta z losowania.' : 'weźmie udział w losowaniu kolejnych nagród.'}`,
+    redrawOk: 'Losuj ponownie',
+    optRedrawDiscard: 'Przy ponownym losowaniu (🔁) usuń poprzednio wylosowaną osobę',
     drawSound: 'Dźwięk losowania',
     sound_classic: 'Kliknięcia + fanfara',
     sound_gameshow: 'Koło z teleturnieju + ta-da i oklaski',
@@ -191,7 +199,7 @@ window.LOTTERY_I18N = {
     print: 'Drukuj',
     backToStage: 'Wróć do losowania',
     resetLottery: 'Zresetuj loterię',
-    csvHeader: ['miejsce', 'nagroda', 'zwycięzca'],
+    csvHeader: ['miejsce', 'nagroda', 'zwycięzca', 'wcześniej wylosowani (ponowne losowanie)'],
     csvFileName: 'wyniki-loterii.csv',
 
     cancel: 'Anuluj',
@@ -245,6 +253,10 @@ window.LOTTERY_I18N = {
 
   de: {
     languageName: 'Deutsch',
+    redrawTip: 'Diesen Preis neu ziehen, z. B. wenn die Person nicht da ist (R)',
+    redrawQuestion: (name, removed) => `Diesen Preis neu ziehen? ${name} ${removed ? 'wird aus der Verlosung entfernt.' : 'nimmt an den weiteren Ziehungen teil.'}`,
+    redrawOk: 'Neu ziehen',
+    optRedrawDiscard: 'Bei erneuter Ziehung (🔁) die zuvor gezogene Person entfernen',
     drawSound: 'Ziehungs-Sound',
     sound_classic: 'Klicken + Fanfare',
     sound_gameshow: 'Glücksrad aus der Show + Ta-da & Applaus',
@@ -301,7 +313,7 @@ window.LOTTERY_I18N = {
     print: 'Drucken',
     backToStage: 'Zurück zur Ziehung',
     resetLottery: 'Verlosung zurücksetzen',
-    csvHeader: ['platz', 'preis', 'gewinner'],
+    csvHeader: ['platz', 'preis', 'gewinner', 'zuvor gezogen (neu gezogen)'],
     csvFileName: 'verlosung-ergebnisse.csv',
 
     cancel: 'Abbrechen',

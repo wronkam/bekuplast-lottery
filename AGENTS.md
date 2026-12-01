@@ -70,12 +70,14 @@ README.md                  user docs (usage, CSV formats, config, themes)
 
 ### State (persisted in localStorage `<storageKey>:state`)
 ```js
-state = { key, order: [prizeId…], current: <index into order, or -1 = start screen>, results: { [prizeId]: { nameIndex, name } }, showSummary }
+state = { key, order: [prizeId…], current: <index into order, or -1 = start screen>, results: { [prizeId]: { nameIndex, name } }, showSummary,
+          discarded: [nameIndex…], skipped: { [prizeId]: [nameIndex…] }, redraws: [{ prizeId, nameIndex, name, discarded }] }
 ```
 - **`order`:** prizes sorted by rank, ascending for `drawOrder: 'asc'` or descending for `'desc'`. Changing the order mid-lottery resets, after a confirmation.
 - **`results[prizeId] = { nameIndex: null, name: null }`:** the prize had no eligible participants left.
 - **People are tracked by index into `data.names`,** so duplicate names count as separate people.
-- **`eligible()`:** every name index that is not already in `results`.
+- **`eligible()`:** every name index that isn't a winner in `results`, isn't in `discarded`, and isn't in `skipped` for the current prize. States saved before redraw existed lack the three redraw fields, so always read them with `|| []` / `|| {}`.
+- **🔁 Redraw (`canRedraw()` / `redraw()`):** `#btn-redraw` shows next to the main button once the current prize has a real winner and someone else is still eligible. After a `confirmDialog`, the current result is moved into `redraws`. The person goes into `discarded` (out of the whole draw) when `prefs.redrawDiscard` is on (default, `config.redrawRemovesWinner`), otherwise into `skipped[prizeId]` (only this prize). Then the result is deleted, and it runs `prepareWheel()` and `spin()`. The redrawn result is committed before the animation, like any spin. `exportCsv()` adds a "drawn before" column from `redraws`.
 
 ### Main button (`mainAction`): the state machine
 | Situation | Press does | Button text (i18n key) |
@@ -85,6 +87,7 @@ state = { key, order: [prizeId…], current: <index into order, or -1 = start sc
 | spinning | (ignored, `busy`) | `spinning` |
 | drawn, not last | `current++`, `prepareWheel()`, `render(true)`; also `spin()` if `config.spinOnNext` (default **false**: two presses per prize) | `next` |
 | drawn, last | `openSummary()` | `showSummary` |
+| drawn (any) | the separate 🔁 button / R key: `redraw()` (see below) | – |
 
 **`spin()` sequence:**
 1. Pick `pos = randomInt(wheelPool.length)`.
@@ -106,6 +109,7 @@ state = { key, order: [prizeId…], current: <index into order, or -1 = start sc
 | F | Fullscreen |
 | M | Sound |
 | H | Hide / show the top bar |
+| R | Redraw the current prize (asks first) |
 | L | Next language |
 | Esc | Close summary |
 
@@ -113,7 +117,7 @@ state = { key, order: [prizeId…], current: <index into order, or -1 = start sc
 - **`render()`:** redraws the prize card, winner slot, prize list, pool info and button text. Call it after any state change.
 - **`openSummary(quiet)` / `closeSummary()` / `exportCsv()`:** the CSV export uses the i18n `csvHeader` and `csvFileName` and the `config.csv.exportDelimiter`, with a BOM.
 - **`confirmDialog(text, okLabel)`:** a promise that resolves to `true` or `false`. Use it for anything destructive (reset, new data, order change).
-- **Settings dialog layout:** four groups. *Load your own data* (CSV + prize images, applied with "Load files", resets the draw). *Options* (draw order, prize list; plus Style when the top bar is compact). *Start screen* (`#file-start` own image applied at once, `#btn-start-default`, `#opt-intro-only`). *Sound* (`#opt-sound`, `#opt-sound-set` + `#btn-sound-preview`, and for "Own files…" `#file-spin-sound` / `#file-win-sound`).
+- **Settings dialog layout:** four groups. *Load your own data* (CSV + prize images, applied with "Load files", resets the draw). *Options* (draw order, prize list, `#opt-redraw-discard`; plus Style when the top bar is compact). *Start screen* (`#file-start` own image applied at once, `#btn-start-default`, `#opt-intro-only`). *Sound* (`#opt-sound`, `#opt-sound-set` + `#btn-sound-preview`, and for "Own files…" `#file-spin-sound` / `#file-win-sound`).
 - **`setCustomStart(file)`, `effectiveSoundSet()`, `buildSoundOptions()`, `setOwnSound(slot, file)`:** the own start image (`customStart`; `startImageUrl()` prefers it over the theme and config image) and the draw-sound drop-down, rebuilt on language change because its labels are translated. Own sound file names go in via `textContent`.
 - **`fillSettings()` / `openSettings()` / `loadFiles()` / `restoreDemo()`:** the settings dialog. Loading files validates by parsing, stores the files in IndexedDB, clears the saved progress, then reloads the page.
 - **`applyTheme(name)`:**
@@ -136,7 +140,7 @@ state = { key, order: [prizeId…], current: <index into order, or -1 = start sc
 | Where | Key | Content |
 | --- | --- | --- |
 | localStorage | `<storageKey>:state` | lottery progress (above) |
-| localStorage | `<storageKey>:prefs` | `{ sound, soundSet, drawOrder, lang, theme, showList, topbarHidden, introOnly }` (older `winSound` / `style` entries are migrated or dropped on load) |
+| localStorage | `<storageKey>:prefs` | `{ sound, soundSet, drawOrder, lang, theme, showList, topbarHidden, introOnly, redrawDiscard }` (older `winSound` / `style` entries are migrated or dropped on load) |
 | IndexedDB db `<storageKey>`, store `kv` | `upload` | `{ namesText, prizesText, images: File[], warnings[] }` |
 | IndexedDB, same store | `file:startImage`, `file:spinSound`, `file:winSound` | own start image / own draw sounds from Settings (`L.store.getFile/setFile/clearFile`). They are independent of the CSV upload: choosing one doesn't reset the draw, and "Restore demo data" doesn't remove them. |
 | URL | `?theme=<name>&lang=<code>` | overrides prefs for this visit (removed from the URL when the user switches) |
@@ -278,7 +282,7 @@ state = { key, order: [prizeId…], current: <index into order, or -1 = start sc
 ---
 
 ## 9. Configuration reference (`js/config.js`)
-`logoUrl`, `startImage`, `language`, `theme`, `themes` (each with `label`, optional `logoUrl`, `startImage`, `soundSet`, `css`), `showPrizeList`, `startScreenImageOnly`, `data.{namesUrl,prizesUrl}`, `drawOrder` (`asc`/`desc`), `spinOnNext` (default `false`), `autoSummaryDelayMs`, `wheel.{durationMs,durationJitterMs,easingPower,minTravelItems,drumVisibleItems,idleSpeed,windUpMs}`, `sound`, `soundSet`, `confetti`, `flyAnimationMs`, `persist`, `storageKey`, `csv.{nameHeaderKeywords,prizeColumns,exportDelimiter}`. Each one is commented in the file. Prefer adding a config option over hard-coding behaviour.
+`logoUrl`, `startImage`, `language`, `theme`, `themes` (each with `label`, optional `logoUrl`, `startImage`, `soundSet`, `css`), `showPrizeList`, `startScreenImageOnly`, `redrawRemovesWinner`, `data.{namesUrl,prizesUrl}`, `drawOrder` (`asc`/`desc`), `spinOnNext` (default `false`), `autoSummaryDelayMs`, `wheel.{durationMs,durationJitterMs,easingPower,minTravelItems,drumVisibleItems,idleSpeed,windUpMs}`, `sound`, `soundSet`, `confetti`, `flyAnimationMs`, `persist`, `storageKey`, `csv.{nameHeaderKeywords,prizeColumns,exportDelimiter}`. Each one is commented in the file. Prefer adding a config option over hard-coding behaviour.
 
 ---
 
@@ -296,6 +300,7 @@ node tests/smoke.js     # ~30 s; exit code 0 = pass
   - The brand font loading in the themes that use it.
   - Every draw sound set rendering real, non-clipping audio (during the spin and the finish) and having a label in every language; the own start image and both own sound pickers, including persistence and "Use default image".
   - Persistence across a reload, the summary, and reset.
+  - 🔁 redraw: hidden until a winner is drawn; with "remove" on, a new winner and the old one gone for good; with it off, skipped only for that prize; the CSV "drawn before" column.
   - Every registered theme loads and defines its variables.
   - All languages have identical keys and switch the UI.
   - Top-bar layout in every theme × language × width.

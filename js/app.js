@@ -12,6 +12,7 @@
     {
       sound: cfg.sound, drawOrder: cfg.drawOrder, lang: cfg.language,
       showList: !!cfg.showPrizeList, topbarHidden: false,
+      redrawDiscard: cfg.redrawRemovesWinner !== false,
       introOnly: cfg.startScreenImageOnly !== false,
     },
     L.store.loadPrefs(),
@@ -91,7 +92,12 @@
       .sort((a, b) => dir * (a.p.rank - b.p.rank) || a.i - b.i)
       .map((x) => x.p.id);
     // current = -1 is the start screen (only when a start image is configured)
-    state = { key: data.key, order, current: startImageUrl() ? -1 : 0, results: {}, showSummary: false };
+    state = {
+      key: data.key, order, current: startImageUrl() ? -1 : 0, results: {}, showSummary: false,
+      discarded: [], // name indices removed by a 🔁 redraw (out of the whole draw)
+      skipped: {},   // prizeId -> name indices skipped for that prize only (redraw with "remove" off)
+      redraws: [],   // history: { prizeId, nameIndex, name, discarded }
+    };
     save();
   }
   function restoreOrCreateState() {
@@ -111,9 +117,39 @@
   const resultOf = (id) => (id === spinningPrizeId ? undefined : state.results[id]);
   const isLast = () => state.current >= state.order.length - 1;
   const anyResults = () => Object.keys(state.results).length > 0;
+  /** Name indices that can still be drawn for the current prize. */
   function eligible() {
-    const won = new Set(Object.values(state.results).map((r) => r.nameIndex));
-    return data.names.map((_, i) => i).filter((i) => !won.has(i));
+    const out = new Set(Object.values(state.results).map((r) => r.nameIndex));
+    (state.discarded || []).forEach((i) => out.add(i));
+    const cur = currentPrize();
+    if (cur) ((state.skipped || {})[cur.id] || []).forEach((i) => out.add(i));
+    return data.names.map((_, i) => i).filter((i) => !out.has(i));
+  }
+  /** 🔁 is offered once the current prize has a real winner and someone else is left to draw. */
+  function canRedraw() {
+    if (busy || !data || !state || inIntro() || spinningPrizeId) return false;
+    const res = state.results[currentPrize().id];
+    return !!(res && res.nameIndex != null) && eligible().length > 0;
+  }
+  /** Draw the current prize again, e.g. because the drawn person is absent. */
+  async function redraw() {
+    if (!canRedraw()) return;
+    const prize = currentPrize();
+    const res = state.results[prize.id];
+    const discard = !!prefs.redrawDiscard;
+    if (!(await confirmDialog(T.redrawQuestion(res.name, discard), T.redrawOk))) return;
+    if (!canRedraw() || state.results[prize.id] !== res) return; // something changed meanwhile
+    (state.redraws = state.redraws || []).push({ prizeId: prize.id, nameIndex: res.nameIndex, name: res.name, discarded: discard });
+    if (discard) (state.discarded = state.discarded || []).push(res.nameIndex);
+    else {
+      state.skipped = state.skipped || {};
+      (state.skipped[prize.id] = state.skipped[prize.id] || []).push(res.nameIndex);
+    }
+    delete state.results[prize.id];
+    save();
+    prepareWheel();
+    render();
+    spin();
   }
 
   /* =====================================================================
@@ -259,6 +295,7 @@
     else if (isLast()) btn.textContent = T.showSummary;
     else btn.textContent = T.next;
     btn.disabled = busy;
+    $('btn-redraw').hidden = !canRedraw();
   }
 
   /* =====================================================================
@@ -295,7 +332,8 @@
     const rows = [T.csvHeader];
     data.prizes.slice().sort((a, b) => a.rank - b.rank).forEach((p) => {
       const r = state.results[p.id];
-      rows.push([p.rank, p.name, r ? r.name || '' : '']);
+      const before = (state.redraws || []).filter((x) => x.prizeId === p.id).map((x) => x.name).join('; ');
+      rows.push([p.rank, p.name, r ? r.name || '' : '', before]);
     });
     const blob = new Blob([L.csv.stringify(rows, cfg.csv.exportDelimiter)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -342,6 +380,7 @@
     $('opt-order').value = prefs.drawOrder;
     $('opt-sound').checked = prefs.sound;
     $('opt-list').checked = prefs.showList;
+    $('opt-redraw-discard').checked = prefs.redrawDiscard;
     $('opt-intro-only').checked = prefs.introOnly;
     $('btn-start-default').hidden = !customStart;
     $('opt-sound-set').value = effectiveSoundSet();
@@ -634,6 +673,11 @@
       L.store.savePrefs(prefs);
       applyLayoutPrefs();
     });
+    $('btn-redraw').addEventListener('click', (e) => { e.currentTarget.blur(); redraw(); });
+    $('opt-redraw-discard').addEventListener('change', (e) => {
+      prefs.redrawDiscard = e.target.checked;
+      L.store.savePrefs(prefs);
+    });
     $('opt-list').addEventListener('change', (e) => {
       prefs.showList = e.target.checked;
       L.store.savePrefs(prefs);
@@ -672,6 +716,7 @@
       else if (e.key === 'm' || e.key === 'M') toggleSound();
       else if (e.key === 'l' || e.key === 'L') nextLanguage();
       else if (e.key === 'h' || e.key === 'H') toggleTopbar();
+      else if ((e.key === 'r' || e.key === 'R') && $('summary').hidden) redraw();
       else if (e.key === 'Escape' && !$('summary').hidden) closeSummary();
     });
   }

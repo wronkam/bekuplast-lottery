@@ -55,6 +55,9 @@ window.LOTTERY_CONFIG = {
   spinOnNext: false,
   // Prize list with winners on the right (also a switch in Settings; remembered per browser)
   showPrizeList: false,
+  // 🔁 redraw (e.g. the drawn person is absent): true -> that person is removed from the draw for good;
+  // false -> they are only skipped for this prize and can still win a later one. Also a switch in Settings.
+  redrawRemovesWinner: true,
   // Start screen shows only the start image (name wheel hidden until the first prize).
   // Also a switch in Settings; remembered per browser.
   startScreenImageOnly: true,

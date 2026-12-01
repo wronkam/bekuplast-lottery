@@ -7,6 +7,7 @@
  *   - prize list hidden by default + Settings switch, hide/show top bar, every summary card bordered
  *   - the bundled brand font loads (bekuplast themes)
  *   - every draw sound set renders real audio (spin + finish); own start image / own sound pickers work and persist
+ *   - 🔁 redraw: removes the previous winner (default) or only skips them for that prize; CSV lists redraws
  *   - progress survives a reload, reset works
  *   - every theme in js/config.js loads its stylesheet and sets the CSS variables
  *   - every language has the same keys as English and switches the UI
@@ -103,6 +104,55 @@ function serve() {
     ok(borders.length === prizes && new Set(borders).size === 1, `every summary card has the same border (${borders[0]})`);
     await p.click('#btn-summary-reset'); await p.click('#confirm-ok'); await p.waitForTimeout(200);
     ok((await p.$$eval('.r-winner', (w) => w.filter((x) => x.textContent).length)) === 0, 'reset clears results');
+    await p.close();
+  }
+
+  console.log('Redraw');
+  {
+    const p = await newPage();
+    await p.goto(base); await p.waitForTimeout(300);
+    const pool = async () => Number((await p.textContent('#pool-info')).match(/\d+/)[0]);
+    const total = await p.evaluate(() => window.Lottery && document.querySelectorAll('#results-list li').length);
+    const drawOne = async () => {
+      await p.click('#main-btn');
+      await p.waitForFunction(() => !document.getElementById('main-btn').disabled, null, { timeout: 15000 });
+    };
+    const redrawNow = async () => {
+      await p.click('#btn-redraw'); await p.click('#confirm-ok');
+      await p.waitForFunction(() => document.body.classList.contains('is-spinning'), null, { timeout: 5000 });
+      await p.waitForFunction(() => !document.getElementById('main-btn').disabled, null, { timeout: 15000 });
+    };
+    if (await p.evaluate(() => document.body.classList.contains('intro'))) await p.click('#main-btn');
+    ok(await p.isHidden('#btn-redraw'), '🔁 hidden before the prize is drawn');
+    await drawOne();
+    const first = await p.textContent('#winner-name');
+    ok(await p.isVisible('#btn-redraw'), '🔁 shown once a winner is drawn');
+    const before = await pool();
+    await redrawNow();
+    const second = await p.textContent('#winner-name');
+    ok(second !== first && (await pool()) === before - 1, `redraw gives a new winner (${first} → ${second}) and removes ${first} from the draw`);
+    // option off: the previous winner is skipped for this prize only
+    await p.click('#btn-settings'); await p.uncheck('#opt-redraw-discard'); await p.click('#settings-form button[value=close]');
+    await p.click('#main-btn'); await p.waitForTimeout(100); // next prize
+    await drawOne();
+    const third = await p.textContent('#winner-name');
+    const afterDraw = await pool();
+    await redrawNow();
+    const duringPrize = await pool();
+    await p.click('#main-btn'); await p.waitForTimeout(100); // next prize: the skipped person is back
+    const nextPrize = await pool();
+    ok(duringPrize === afterDraw - 1 && nextPrize === afterDraw, `with "remove" off ${third} is skipped for that prize only (${duringPrize} → ${nextPrize} left)`);
+    // finish, then check the CSV export lists the redraws
+    for (let i = 0; i < total * 2 + 4; i++) {
+      if ((await p.textContent('#main-btn')).includes('🏆')) break;
+      await drawOne();
+    }
+    await p.click('#main-btn'); await p.waitForTimeout(300);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btn-export')]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    const lines = csv.replace(/^\uFEFF/, '').split(/\r?\n/);
+    ok(lines[0].split(',').length === 4 && lines[1].includes(first) && lines[2].includes(third),
+      'CSV export has a "drawn before" column with the redrawn names');
     await p.close();
   }
 

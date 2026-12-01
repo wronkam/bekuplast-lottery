@@ -61,7 +61,11 @@
 
       <section class="wheel-panel">
         <div class="wheel-wrap" id="wheel-wrap"><canvas id="wheel"></canvas></div>
-        <button class="btn btn-main" id="main-btn"></button>
+        <div class="btn-row">
+          <button class="btn btn-main" id="main-btn"></button>
+          <!-- shown once the current prize has a winner: draw it again (e.g. the person is absent) -->
+          <button class="btn btn-redraw" id="btn-redraw" data-i18n-title="redrawTip" hidden>🔁</button>
+        </div>
         <div class="pool-info" id="pool-info"></div>
       </section>
 
@@ -138,6 +142,7 @@
           </select>
         </label>
         <label class="row"><input type="checkbox" id="opt-list"> <span data-i18n="showPrizeList"></span></label>
+        <label class="row"><input type="checkbox" id="opt-redraw-discard"> <span data-i18n="optRedrawDiscard"></span></label>
         <p class="muted" id="order-hint" data-i18n="orderResetHint" hidden></p>
       </fieldset>
 
